@@ -38,7 +38,7 @@ jobs:
   security:
     name: Security Scanning
     needs: [lint]
-    uses: paruff/ufawkespipe/.github/workflows/reusable-security-scanning.yml@6dc21095aa8435b09e0503b3aa423ae501b91088 # main, Trivy 0.76.2 install
+    uses: paruff/ufawkespipe/.github/workflows/reusable-security-scanning.yml@a16b0d5d1c92caec89decc179d5d1b6aa640539b # main, Trivy 0.76.2 install
     with:
       scan-type: all
       severity-threshold: HIGH
