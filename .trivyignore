@@ -5,7 +5,8 @@
 # Fix path: `backstage-cli versions:bump` when Backstage ships updated dependencies.
 #
 # Fixed by a same-major pin in backstage/package.json "resolutions", not ignored:
-# tar (GHSA-23hp-3jrh-7fpw and others), adm-zip 0.6.1.
+# tar (GHSA-23hp-3jrh-7fpw and others), undici 7.30.5, websocket-driver 0.8.3,
+# adm-zip 0.6.1.
 
 # No fixed version available
 CVE-2026-93687 exp:2027-01-15
@@ -48,3 +49,33 @@ CVE-2026-109829 exp:2027-01-15
 CVE-2026-87018 exp:2027-01-15
 CVE-2026-109932 exp:2027-01-15
 CVE-2026-87029 exp:2027-01-15
+
+# New advisories from the Trivy scans on PRs #176 and #169. Same-major fixes
+# were bumped in the lockfiles (body-parser, cross-spawn, dompurify,
+# http-proxy-middleware, multer, node-forge, undici, ws, websocket-driver,
+# react-router 7.x, tar 7.5.24). The remaining below need a major bump that
+# Backstage or the services do not support yet; tracked in docs/KNOWN_LIMITATIONS.md.
+# Fix path: upgrade Backstage/services when compatible transitive chains are available.
+CVE-2026-109461 exp:2027-01-15
+CVE-2026-139998 exp:2027-01-15
+CVE-2026-140118 exp:2027-01-15
+CVE-2026-140119 exp:2027-01-15
+CVE-2026-140229 exp:2027-01-15
+CVE-2026-140230 exp:2027-01-15
+CVE-2026-140231 exp:2027-01-15
+CVE-2026-140234 exp:2027-01-15
+CVE-2026-140235 exp:2027-01-15
+CVE-2026-140236 exp:2027-01-15
+CVE-2026-140238 exp:2027-01-15
+CVE-2026-140239 exp:2027-01-15
+CVE-2026-140240 exp:2027-01-15
+CVE-2026-140241 exp:2027-01-15
+CVE-2026-140244 exp:2027-01-15
+CVE-2026-140245 exp:2027-01-15
+CVE-2026-140246 exp:2027-01-15
+CVE-2026-140247 exp:2027-01-15
+CVE-2026-140248 exp:2027-01-15
+CVE-2026-140249 exp:2027-01-15
+CVE-2026-140250 exp:2027-01-15
+CVE-2026-140251 exp:2027-01-15
+CVE-2026-140252 exp:2027-01-15
