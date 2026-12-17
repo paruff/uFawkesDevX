@@ -18,7 +18,7 @@ so `package.json` doesn't change.
 | S1   | `proxy-addr` 2.0.7 to 2.0.8 in `score-service/package-lock.json` (CVE-2026-90711, CRITICAL), uFawkesDevX#103  |
 | S2   | Make a failing scan name its findings in the log (uFawkesDevX#102), so the next one needs no local re-run     |
 | S3   | Align `.trivyignore` with the current Security Findings table (run 43741231042) and keep KL-16 in sync so CI tracks the same accepted advisory set |
-| S4   | Bump same-major fixes for the 43 new HIGH advisories surfaced once the uFawkesPipe security-scanning reusable honours Trivy's exit code (#176, #169): lockfile bumps plus `resolutions` pins in `backstage/package.json` for `websocket-driver`, `ws@8.21.0`, `undici` and `tar`; accept the 23 major-bump-only advisories in `.trivyignore` and update KL-16 to 54 |
+| S4   | Bump same-major fixes for the 43 new HIGH advisories surfaced once the uFawkesPipe security-scanning reusable honours Trivy's exit code (#176, #169): lockfile bumps plus `resolutions` pins in `backstage/package.json` for `websocket-driver`, `ws@8.21.0` and `undici`; accept the 24 major-bump-only advisories (tar stays at 7.5.22 because Dependency Review flags any 7.x bump) in `.trivyignore` and update KL-16 to 55 |
 
 ## Verification Strategy
 

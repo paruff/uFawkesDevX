@@ -53,8 +53,10 @@ CVE-2026-87029 exp:2027-01-15
 # New advisories from the Trivy scans on PRs #176 and #169. Same-major fixes
 # were bumped in the lockfiles (body-parser, cross-spawn, dompurify,
 # http-proxy-middleware, multer, node-forge, undici, ws, websocket-driver,
-# react-router 7.x, tar 7.5.24). The remaining below need a major bump that
-# Backstage or the services do not support yet; tracked in docs/KNOWN_LIMITATIONS.md.
+# react-router 7.x). tar stays at 7.5.22: every 7.x bump is flagged by
+# Dependency Review until tar 8.x, which Backstage does not support yet.
+# The remaining below need a major bump that Backstage or the services do not
+# support yet; tracked in docs/KNOWN_LIMITATIONS.md.
 # Fix path: upgrade Backstage/services when compatible transitive chains are available.
 CVE-2026-109461 exp:2027-01-15
 CVE-2026-139998 exp:2027-01-15
@@ -70,6 +72,7 @@ CVE-2026-140238 exp:2027-01-15
 CVE-2026-140239 exp:2027-01-15
 CVE-2026-140240 exp:2027-01-15
 CVE-2026-140241 exp:2027-01-15
+CVE-2026-140242 exp:2027-01-15
 CVE-2026-140244 exp:2027-01-15
 CVE-2026-140245 exp:2027-01-15
 CVE-2026-140246 exp:2027-01-15
