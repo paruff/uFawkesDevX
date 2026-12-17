@@ -50,7 +50,7 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
           set -euo pipefail
-          if echo "$COMMENT_BODY" | grep -qiF '[security]' || echo "$COMMENT_BODY" | grep -qiF '[feature]'; then
+          if grep -qiF '[security]' <<< "$COMMENT_BODY" || grep -qiF '[feature]' <<< "$COMMENT_BODY"; then
             PREFERRED="nvidia/nvidia/nemotron-3-ultra-550b-a55b"
           else
             PREFERRED="opencode/deepseek-v4-flash-free"
@@ -115,7 +115,7 @@ jobs:
             exit 0
           fi
           subject="$(git log -1 --format=%s)"
-          if echo "$subject" | grep -qE '^(feat|fix|docs|style|refactor|test|chore|ci|perf|build|revert)(\(.+\))?: .{1,72}$'; then
+          if grep -qE '^(feat|fix|docs|style|refactor|test|chore|ci|perf|build|revert)(\(.+\))?: .{1,72}$' <<< "$subject"; then
             echo "Commit message already compliant: $subject"
             exit 0
           fi

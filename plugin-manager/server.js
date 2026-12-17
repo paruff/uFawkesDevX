@@ -1,19 +1,13 @@
 const express = require('express');
 const bodyParser = require('body-parser');
-const cors = require('cors');
 const morgan = require('morgan');
 const fs = require('fs').promises;
 const path = require('path');
-const { exec } = require('child_process');
-const { promisify } = require('util');
 const Ajv = require('ajv');
-
-const execAsync = promisify(exec);
 
 const app = express();
 
 // Middleware
-app.use(cors());
 app.use(bodyParser.json());
 app.use(morgan('combined'));
 
@@ -21,10 +15,16 @@ app.use(morgan('combined'));
 const API_PORT = process.env.API_PORT || 8083;
 const PLUGIN_DIR = process.env.PLUGIN_DIR || '/plugins';
 
+function isPathInside(baseDir, targetPath) {
+  const relative = path.relative(path.resolve(baseDir), path.resolve(targetPath));
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
 // Plugin registry
 const plugins = new Map();
 
 // Plugin schema validator
+// @ts-ignore - AJV types not installed in pre-commit env
 const ajv = new Ajv();
 const pluginSchema = {
   type: 'object',
@@ -122,12 +122,23 @@ app.post('/api/v1/plugins', async (req, res) => {
       return res.status(400).json({ error: 'name and source are required' });
     }
 
+    if (typeof name !== 'string' || !/^[a-z0-9-]+$/.test(name)) {
+      return res.status(400).json({ error: 'Invalid plugin name. Use only lowercase letters, numbers, and hyphens.' });
+    }
+
+    if (type && !['backstage', 'score', 'che', 'platform'].includes(type)) {
+      return res.status(400).json({ error: 'Invalid plugin type' });
+    }
+
     // Check if plugin already exists
     if (plugins.has(name)) {
       return res.status(409).json({ error: 'Plugin already installed' });
     }
 
-    const pluginPath = path.join(PLUGIN_DIR, name);
+    const pluginPath = path.resolve(PLUGIN_DIR, name);
+    if (!isPathInside(PLUGIN_DIR, pluginPath)) {
+      return res.status(400).json({ error: 'Invalid plugin path' });
+    }
 
     // Create plugin directory
     await fs.mkdir(pluginPath, { recursive: true });
@@ -203,9 +214,7 @@ app.delete('/api/v1/plugins/:name', async (req, res) => {
     }
 
     // Validate that plugin.path is within PLUGIN_DIR to prevent directory traversal
-    const resolvedPath = path.resolve(plugin.path);
-    const resolvedPluginDir = path.resolve(PLUGIN_DIR);
-    if (!resolvedPath.startsWith(resolvedPluginDir)) {
+    if (!isPathInside(PLUGIN_DIR, plugin.path)) {
       return res.status(400).json({ error: 'Invalid plugin path' });
     }
 
@@ -308,4 +317,8 @@ async function start() {
   }
 }
 
-start();
+if (require.main === module) {
+  start();
+}
+
+module.exports = { app, start, loadPlugins, plugins, isPathInside };

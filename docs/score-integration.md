@@ -10,7 +10,8 @@ client                score-service                  score-compose CLI      uFaw
   |  POST /api/v1/specs      |                               |                     |
   |-------------------------->|                               |                     |
   |                            | validate spec (ajv)          |                     |
-  |                            | save to Postgres + SPECS_DIR |                     |
+  |                            | write SPECS_DIR/<name>.yaml  |                     |
+  |                            | save to SQLite               |                     |
   |                            |------------------------------>|                     |
   |                            |   score-compose init (once)  |                     |
   |                            |   score-compose generate     |                     |
@@ -22,9 +23,36 @@ client                score-service                  score-compose CLI      uFaw
   |  201 { ...spec, composeGenerated }                          |                     |
 ```
 
-- Spec validation and persistence (Postgres + `${SPECS_DIR}/<name>.yaml`) happen first and are the source of truth for the `201` response — a failure in the compose-generation or webhook steps below never rolls this back or blocks the response.
+- Spec validation and persistence (`${SPECS_DIR}/<name>.yaml` + the SQLite row) happen first and are the source of truth for the `201` response — a failure in the compose-generation or webhook steps below never rolls this back or blocks the response. The YAML file is written before the DB row; if the write fails, no row is created. Deletion removes the file before the row and restores it if the row delete fails.
 - `score-compose generate` failures are logged; the response still returns `201` with `composeGenerated: false`.
+- `score-compose` runs are serialized per workload inside the single service process.
 - The pipeline webhook call is non-blocking: an unreachable or misconfigured `PIPELINE_WEBHOOK_URL` only logs a warning (see `server.js`'s `triggerPipelineWebhook`).
+- Metadata values whose keys look like secrets (`token`, `secret`, `password`, `key`) are redacted before storage or forwarding.
+
+## Plugins
+
+No plugins are shipped in the image; `score-service/plugins/` is excluded from the
+Docker build. An example plugin lives at `docs/examples/example-plugin.js` for
+reference. Existing `score-plugins` volumes from older images may still contain
+`example-plugin.js`; delete it from the volume to stop it rejecting specs without
+annotations.
+
+## Pipeline status callback
+
+`POST /webhooks/pipeline/trigger` records a run as `running` and returns `202`.
+There is no timer that completes it. Set `PIPELINE_CALLBACK_TOKEN` and have the
+pipeline runner call:
+
+```text
+POST /webhooks/pipeline/<id>/status
+Authorization: Bearer <PIPELINE_CALLBACK_TOKEN>
+Content-Type: application/json
+
+{"status": "completed"}
+```
+
+Allowed statuses are `running`, `completed` and `failed`; the endpoint returns
+`503` when no token is configured.
 
 ## score-compose generation
 

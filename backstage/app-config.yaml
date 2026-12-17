@@ -47,8 +47,7 @@ backend:
 # Local authentication configuration
 auth:
   providers:
-    guest:
-      dangerouslyAllowOutsideDevelopment: true
+    guest: {}
 
 integrations:
   # Integration with Score service

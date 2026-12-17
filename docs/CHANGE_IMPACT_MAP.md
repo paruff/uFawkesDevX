@@ -43,8 +43,9 @@
 
 ```
 Gateway (nginx:8000)
-  ├── depends_on: Backstage, Score Service
-  ├── routes to: Backstage:7007, Score:8081, Plugin Manager:8083, Coder:7080
+  ├── depends_on: Backstage, Score Service, Plugin Manager
+  ├── routes to: Backstage:7007, Score:8081, Plugin Manager:8083
+  ├── CORS allowlist: localhost/127.0.0.1 :7007 and :8000
   └── CONFLICT: changing gateway/nginx.conf affects all routed services
 
 Backstage (:7007)
@@ -53,8 +54,7 @@ Backstage (:7007)
   └── CONFLICT: new catalog entity YAMLs need Backstage restart
 
 Score Service (:8081/:8082)
-  ├── depends_on: PostgreSQL (external; provider TBD, #57)
-  ├── reads: score-service/config/*
+  ├── depends_on: SQLite file on score-data volume (#57)
   ├── writes: score-specs/ volume
   └── CONFLICT: DB schema changes affect all score-service clients
 

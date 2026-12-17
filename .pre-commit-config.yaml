@@ -347,7 +347,7 @@ repos:
             printf "%s\n" "$out"; exit 1
           ' --
         language: node
-        additional_dependencies: ["typescript@7.0.2", "@types/node"]
+        additional_dependencies: ["typescript@7.0.2", "@types/node", "@types/ajv"]
         files: ^(score-service|plugin-manager)/.*\.js$
         exclude: \.test\.js$
 

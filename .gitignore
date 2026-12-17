@@ -29,7 +29,7 @@ temp/
 *.tmp
 
 # Docker
-.dockerignore
+/.dockerignore
 
 # Kubernetes secrets (if generated)
 secrets/
@@ -49,6 +49,9 @@ graphify-out/
 .claude/settings.local.json
 .serena/
 .headroom/
+
+# Volume backups from `make backup`
+backups/
 
 # Terraform working dirs (created by terraform init / pre-commit)
 .terraform/

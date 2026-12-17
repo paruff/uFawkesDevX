@@ -19,6 +19,26 @@ function freshServerModule(env) {
   return require('./server.js');
 }
 
+function listen(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, '127.0.0.1', () => {
+      resolve({ server, url: `http://127.0.0.1:${server.address().port}` });
+    });
+  });
+}
+
+function close(server) {
+  return new Promise((resolve) => server.close(resolve));
+}
+
+async function jsonRequest(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+  });
+  return { status: res.status, body: await res.json() };
+}
+
 test('triggerPipelineWebhook sends a Woodpecker create-pipeline request and does not throw on success', async () => {
   const calls = [];
   const originalFetch = global.fetch;
@@ -182,5 +202,195 @@ test('triggerPipelineWebhook warns and does not throw on a non-2xx answer, and s
   } finally {
     global.fetch = originalFetch;
     console.warn = originalWarn;
+  }
+});
+
+test('redactSecrets masks secret-like metadata keys recursively', () => {
+  const { redactSecrets } = freshServerModule({});
+  const redacted = redactSecrets({
+    version: 3,
+    api_token: 'abc',
+    nested: { password: 'x', keep: true },
+    list: [{ secret: 'y', key: 'z' }],
+  });
+  assert.equal(redacted.version, 3);
+  assert.equal(redacted.api_token, '[REDACTED]');
+  assert.equal(redacted.nested.password, '[REDACTED]');
+  assert.equal(redacted.nested.keep, true);
+  assert.equal(redacted.list[0].secret, '[REDACTED]');
+  assert.equal(redacted.list[0].key, '[REDACTED]');
+});
+
+test('failed spec file write leaves no database row or file', async (t) => {
+  if (process.getuid && process.getuid() === 0) {
+    t.skip('root ignores directory write permissions');
+    return;
+  }
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'score-test-'));
+  const specsDir = path.join(base, 'specs');
+  const pluginsDir = path.join(base, 'plugins');
+  await fs.mkdir(specsDir);
+  await fs.mkdir(pluginsDir);
+  await fs.chmod(specsDir, 0o500);
+
+  const { apiApp, initDatabase } = freshServerModule({
+    DATABASE_PATH: path.join(base, 'score.db'),
+    SPECS_DIR: specsDir,
+    PLUGINS_DIR: pluginsDir,
+    PIPELINE_WEBHOOK_URL: '',
+  });
+  await initDatabase();
+  const { server, url } = await listen(apiApp);
+
+  try {
+    const spec = {
+      apiVersion: 'score.dev/v1b1',
+      metadata: { name: 'demo' },
+      containers: { demo: { image: 'nginx:latest' } },
+    };
+    const create = await jsonRequest(`${url}/api/v1/specs`, {
+      method: 'POST',
+      body: JSON.stringify(spec),
+    });
+    assert.equal(create.status, 500);
+
+    const list = await jsonRequest(`${url}/api/v1/specs`);
+    assert.deepEqual(list.body.specs, []);
+    await assert.rejects(fs.access(path.join(specsDir, 'demo.yaml')));
+  } finally {
+    await close(server);
+    await fs.chmod(specsDir, 0o700);
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('accepts a scaffolder-shaped spec with no plugins, then deletes row and file', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'score-test-'));
+  const specsDir = path.join(base, 'specs');
+  const pluginsDir = path.join(base, 'plugins');
+  await fs.mkdir(specsDir);
+  await fs.mkdir(pluginsDir);
+
+  const { apiApp, initDatabase, loadPlugins } = freshServerModule({
+    DATABASE_PATH: path.join(base, 'score.db'),
+    SPECS_DIR: specsDir,
+    PLUGINS_DIR: pluginsDir,
+    PIPELINE_WEBHOOK_URL: '',
+  });
+  await initDatabase();
+  await loadPlugins();
+  const { server, url } = await listen(apiApp);
+
+  try {
+    const spec = {
+      apiVersion: 'score.dev/v1b1',
+      metadata: { name: 'demo' },
+      containers: { demo: { image: 'nginx:latest' } },
+    };
+    const create = await jsonRequest(`${url}/api/v1/specs`, {
+      method: 'POST',
+      body: JSON.stringify(spec),
+    });
+    assert.equal(create.status, 201);
+    await fs.access(path.join(specsDir, 'demo.yaml'));
+
+    const remove = await jsonRequest(`${url}/api/v1/specs/demo`, { method: 'DELETE' });
+    assert.equal(remove.status, 200);
+    await assert.rejects(fs.access(path.join(specsDir, 'demo.yaml')));
+    const list = await jsonRequest(`${url}/api/v1/specs`);
+    assert.deepEqual(list.body.specs, []);
+  } finally {
+    await close(server);
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('pipeline status is set by the authenticated callback, not a timer', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'score-test-'));
+  const specsDir = path.join(base, 'specs');
+  const pluginsDir = path.join(base, 'plugins');
+  await fs.mkdir(specsDir);
+  await fs.mkdir(pluginsDir);
+
+  const { apiApp, webhookApp, initDatabase } = freshServerModule({
+    DATABASE_PATH: path.join(base, 'score.db'),
+    SPECS_DIR: specsDir,
+    PLUGINS_DIR: pluginsDir,
+    PIPELINE_WEBHOOK_URL: '',
+    PIPELINE_CALLBACK_TOKEN: 'cb-token',
+  });
+  await initDatabase();
+  const api = await listen(apiApp);
+  const webhook = await listen(webhookApp);
+
+  try {
+    const trigger = await jsonRequest(`${webhook.url}/webhooks/pipeline/trigger`, {
+      method: 'POST',
+      body: JSON.stringify({ workload: 'demo', action: 'deploy', metadata: { version: 1 } }),
+    });
+    assert.equal(trigger.status, 202);
+    assert.equal(trigger.body.pipelineRun.status, 'running');
+    const id = trigger.body.pipelineRun.id;
+
+    const noAuth = await jsonRequest(`${webhook.url}/webhooks/pipeline/${id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    assert.equal(noAuth.status, 401);
+
+    const wrongAuth = await jsonRequest(`${webhook.url}/webhooks/pipeline/${id}/status`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer wrong' },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    assert.equal(wrongAuth.status, 401);
+
+    const update = await jsonRequest(`${webhook.url}/webhooks/pipeline/${id}/status`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer cb-token' },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    assert.equal(update.status, 200);
+    assert.equal(update.body.pipelineRun.status, 'completed');
+    assert.ok(update.body.pipelineRun.completed_at);
+
+    const runs = await jsonRequest(`${api.url}/api/v1/pipelines/demo`);
+    assert.equal(runs.body.pipelines[0].status, 'completed');
+  } finally {
+    await close(api.server);
+    await close(webhook.server);
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('generic webhook log omits the payload', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'score-test-'));
+  const pluginsDir = path.join(base, 'plugins');
+  await fs.mkdir(pluginsDir);
+
+  const { webhookApp, initDatabase } = freshServerModule({
+    DATABASE_PATH: path.join(base, 'score.db'),
+    SPECS_DIR: path.join(base, 'specs'),
+    PLUGINS_DIR: pluginsDir,
+    PIPELINE_WEBHOOK_URL: '',
+  });
+  await initDatabase();
+  const webhook = await listen(webhookApp);
+  const logs = [];
+  const originalLog = console.log;
+  console.log = (...args) => logs.push(args.join(' '));
+
+  try {
+    const res = await jsonRequest(`${webhook.url}/webhooks/github/push`, {
+      method: 'POST',
+      body: JSON.stringify({ api_token: 'super-secret-value' }), // # pragma: allowlist secret
+    });
+    assert.equal(res.status, 200);
+    assert.ok(logs.some((line) => line.includes('Webhook received: github/push')));
+    assert.ok(logs.every((line) => !line.includes('super-secret-value')));
+  } finally {
+    console.log = originalLog;
+    await close(webhook.server);
+    await fs.rm(base, { recursive: true, force: true });
   }
 });

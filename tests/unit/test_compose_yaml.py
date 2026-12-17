@@ -140,3 +140,36 @@ class TestDockerComposeValidation:
         assert any(str(v).endswith("/data") for v in backstage["volumes"]), (
             "backstage must mount a volume at /data"
         )
+
+    def test_local_service_ports_bind_loopback(self, docker_compose_config):
+        """Audit: local HTTP services bind 127.0.0.1, not all interfaces."""
+        services = docker_compose_config["services"]
+        for name in ("backstage", "score-service", "plugin-manager", "gateway"):
+            ports = services[name].get("ports", [])
+            assert ports, f"{name} has no published ports"
+            for port in ports:
+                assert str(port).startswith("127.0.0.1:"), (
+                    f"{name} port {port!r} must bind 127.0.0.1"
+                )
+
+    def test_plugin_manager_has_no_docker_socket(self, docker_compose_config):
+        """Audit: plugin-manager never calls Docker, so it must not mount the socket."""
+        plugin_manager = docker_compose_config["services"]["plugin-manager"]
+        assert not any(
+            "docker.sock" in str(v) for v in plugin_manager.get("volumes", [])
+        ), "plugin-manager must not mount /var/run/docker.sock"
+
+    def test_gateway_depends_on_plugin_manager(self, docker_compose_config):
+        """Audit: gateway upstreams plugin-manager, so it must wait for it."""
+        gateway = docker_compose_config["services"]["gateway"]
+        depends = gateway.get("depends_on", [])
+        if isinstance(depends, dict):
+            depends = list(depends.keys())
+        assert "plugin-manager" in depends
+
+    def test_score_service_has_no_unused_config_mount(self, docker_compose_config):
+        """Audit: server.js does not read /app/config."""
+        score = docker_compose_config["services"]["score-service"]
+        assert not any("/app/config" in str(v) for v in score.get("volumes", [])), (
+            "score-service must not mount the unused /app/config"
+        )

@@ -353,10 +353,10 @@ Services use DNS names on the Docker network:
 │   ├── server.js                 # Main service
 │   ├── healthcheck.js            # Health check
 │   ├── package.json              # Dependencies
-│   ├── config/
-│   │   └── service.yaml          # Service config
-│   └── plugins/                  # Plugin directory
-│       └── example-plugin.js
+│   └── .dockerignore             # Excludes plugins/ and tests from the image
+├── docs/
+│   └── examples/
+│       └── example-plugin.js     # Reference plugin (not shipped in the image)
 ├── plugin-manager/
 │   ├── server.js                 # Main service
 │   ├── healthcheck.js

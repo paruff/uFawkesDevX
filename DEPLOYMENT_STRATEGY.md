@@ -45,6 +45,30 @@
 | `developerd-score-plugins` | `/app/plugins` | Score service plugins | Persistent |
 | `developerd-plugin-registry` | `/plugins` | Plugin Manager local registry | Persistent |
 
+### Backups
+
+`make backup` archives the `developerd-backstage-data` and
+`developerd-score-data` volumes into timestamped files under `backups/`:
+
+```bash
+make backup
+# backups/backstage-20261217T120000Z.tar.gz
+# backups/score-20261217T120000Z.tar.gz
+```
+
+To restore, stop the service and extract its archive into the volume:
+
+```bash
+docker compose stop backstage score-service
+docker run --rm -v developerd-score-data:/data \
+  -v "$(pwd)/backups:/backup:ro" alpine:3.20 \
+  sh -c 'rm -rf /data/* && tar xzf /backup/score-<timestamp>.tar.gz -C /data'
+docker compose start backstage score-service
+```
+
+Replace `score` with `backstage` and the volume name accordingly to restore
+Backstage.
+
 ---
 
 ## Network Configuration
