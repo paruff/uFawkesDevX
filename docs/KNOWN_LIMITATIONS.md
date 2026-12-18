@@ -1,6 +1,6 @@
 # Known Limitations — uFawkesDevX
 
-**Status:** Active | **Owner:** Platform Team | **Last Updated:** 2026-11-09
+**Status:** Active | **Owner:** Platform Team | **Last Updated:** 2026-12-17
 
 ---
 
@@ -10,11 +10,10 @@
 
 | ID | Limitation | Impact | Workaround | Target Fix |
 |---|---|---|---|---|
-| KL-1 | **SQLite is single-writer, no HA** (#57) — `score-service` and Backstage use SQLite files on volumes; Coder uses its embedded Postgres | One instance only; backups are volume copies; no multi-tenancy | Copy the `developerd-*-data` / `developerd-coder-home` volumes | Revisit with a shared Postgres only if HA becomes a goal |
+| KL-1 | **SQLite is single-writer, no HA** (#57) — `score-service` and Backstage use SQLite files on volumes; Coder uses its embedded Postgres | One instance only; no multi-tenancy | `make backup` archives the `developerd-backstage-data` and `developerd-score-data` volumes; restore with the command in `DEPLOYMENT_STRATEGY.md` | Revisit with a shared Postgres only if HA becomes a goal |
 | KL-2 | **`CODER_ACCESS_URL` must not be localhost** — Coder uses the access URL to build workspace URLs; if it's `localhost`, Coder workspace apps (VS Code) can't be reached from the browser on the same host | Workspace URLs don't resolve; developer can't open workspace | Set `CODER_ACCESS_URL` to LAN IP (e.g. `http://192.168.1.x:7080`) in `.env` | H2: mDNS/local TLS to make `localhost` work |
 | KL-3 | **No TLS/SSL** — All services expose plain HTTP | Not suitable for shared network; credentials visible in transit | Acceptable for single-developer localhost; don't expose ports to LAN | H3: self-signed cert generation in `make tls-init` |
-| KL-4 | **CORS wildcard (`*`) on all services** — Gateway and all services allow any origin | Cross-origin requests from any page succeed; could be exploited if ports exposed to LAN | Acceptable for localhost dev; no public exposure | H3: configure CORS to `localhost:<port>` per service |
-| KL-5 | **Docker socket mounted in Coder and Plugin Manager** — `/var/run/docker.sock` gives root-level host access | Containers can escape to host; plugin manager could destroy host containers | Document the risk; only mount for local dev; production: remove socket mount | H3: replace with Docker-in-Docker or Kubernetes API |
+| KL-5 | **Docker socket mounted in Coder** — `/var/run/docker.sock` gives root-level host access | Coder can escape to the host; required for workspace provisioning | Local dev only; Coder is not reachable beyond the host's LAN access URL | H3: replace with Docker-in-Docker or Kubernetes API |
 
 ### Backstage
 
@@ -25,6 +24,8 @@
 | KL-8 | **No Backstage auth provider** — Local guest auth only; no GitHub/OIDC | Anyone on `localhost:7007` can access; no audit trail | Acceptable for single-developer localhost | H3: GitHub OAuth or OIDC when LAN-shared |
 | KL-16 | **Security scanning currently requires accepted dependency advisories** — 55 CVEs across `backstage/yarn.lock`, `plugin-manager/package-lock.json` and `score-service/package-lock.json` are listed in `.trivyignore` with a 2027-01-15 expiry while upstream/transitive update paths are validated | Local services carry known library issues; not suitable to expose beyond localhost | Keep service ports localhost-only; maintain same-major pins where available (for example `tar` and `adm-zip`) | Upgrade Backstage/services and remove suppressions as compatible dependency chains are released; re-review before the expiry |
 | KL-17 | **`make build` / `make up` build the Backstage backend on the host** — `make backstage-bundle` needs Node 22 or 24; the full install does not fit a small Docker VM | `make build` / `make up` fail on a host without a supported Node | Install Node 22 or 24 (`nvm`, `brew install node@24`) | Build the bundle in CI and publish an image |
+| KL-18 | **Score and Plugin Manager APIs have no authentication** — only the gateway CORS allowlist and loopback port binding protect them | Any local process (or a browser page from an allowed localhost origin) can call the APIs | Keep ports on `127.0.0.1` and the gateway on localhost; do not expose to a shared network | Add bearer-token or OIDC auth when exposing beyond localhost |
+| KL-19 | **Plugin trust is local-only** — `plugin-manager` writes a placeholder manifest and loads any `plugin.json`; plugins are not signature-verified | A plugin placed in a volume is trusted; no supply-chain verification | Treat the plugin volumes as local trusted state; do not mount untrusted plugins | Add signature verification (cosign) when a plugin registry is introduced |
 
 ### Score Service
 
@@ -56,6 +57,7 @@
 |---|---|---|---|
 | ~~KL-R1~~ | ~~Eclipse Che was the cloud IDE~~ | Replaced by Coder (v0.2) | 2026-08-14 |
 | ~~KL-R2~~ | ~~No Docker Compose profiles~~ | Added `core`, `apps`, `notifications` profiles | 2026-07-04 |
+| ~~KL-R3~~ | ~~KL-4: CORS wildcard (`*`) on all services~~ | Gateway allowlists localhost:7007/8000; service-level CORS removed; ports bind 127.0.0.1 | 2026-12-17 |
 
 ---
 

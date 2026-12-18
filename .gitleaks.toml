@@ -7,5 +7,12 @@ regexes = [
   '''CHANGEME_NOT_COMMITTED''',
   '''REDACTED_EXAMPLE''',
   '''CHANGE_ME_.*''',
-  '''test-password-123'''
+  '''test-password-123''',
+  '''PIPELINE_CALLBACK_TOKEN\s*=''',
+  '''PIPELINE_WEBHOOK_TOKEN\s*;''',
+  '''api_token.*super-secret-value''',
+]
+paths = [
+  '''score-service/server\.js$''',
+  '''score-service/server\.test\.js$''',
 ]

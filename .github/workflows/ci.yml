@@ -48,6 +48,14 @@ jobs:
           restore-keys: |
             pre-commit-${{ runner.os }}-
 
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+
+      - name: Run JavaScript tests
+        run: make test-js
+
       - name: Run pre-commit hooks
         env:
           SKIP: terraform_fmt,terraform_validate,terraform_tflint,terraform_docs

@@ -1,12 +1,12 @@
 const express = require('express');
 const bodyParser = require('body-parser');
-const cors = require('cors');
 const morgan = require('morgan');
 const { DatabaseSync } = require('node:sqlite');
-const Ajv = require('ajv').default;
+const Ajv = require('ajv');
 const YAML = require('yaml');
 const fs = require('fs').promises;
 const path = require('path');
+const { rateLimit } = require('express-rate-limit');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 
@@ -17,13 +17,21 @@ const apiApp = express();
 const webhookApp = express();
 
 // Middleware
-apiApp.use(cors());
 apiApp.use(bodyParser.json());
 apiApp.use(morgan('combined'));
 
-webhookApp.use(cors());
 webhookApp.use(bodyParser.json());
 webhookApp.use(morgan('combined'));
+
+// Defense in depth for direct loopback access; the gateway also rate-limits.
+const rateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+apiApp.use(rateLimiter);
+webhookApp.use(rateLimiter);
 
 // Configuration
 const API_PORT = process.env.API_PORT || 8081;
@@ -36,6 +44,8 @@ const PLUGINS_DIR = process.env.PLUGINS_DIR || '/app/plugins';
 const PIPELINE_WEBHOOK_URL = process.env.PIPELINE_WEBHOOK_URL || '';
 const pipelineAuth = process.env.PIPELINE_WEBHOOK_TOKEN; // optional; unset sends no Authorization header
 const PIPELINE_BRANCH = process.env.PIPELINE_BRANCH || 'main';
+// Bearer token for POST /webhooks/pipeline/:id/status (unset disables callback).
+const PIPELINE_CALLBACK_TOKEN = process.env.PIPELINE_CALLBACK_TOKEN || ''; // # pragma: allowlist secret
 
 // Database: a SQLite file on a volume (single writer, file-copy backups).
 // Opened in initDatabase() so requiring this module has no side effects.
@@ -50,6 +60,21 @@ async function isPathWithinDir(targetPath, baseDir) {
   ]);
   const relative = path.relative(resolvedBase, resolvedTarget);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+const SENSITIVE_KEY = /token|secret|password|key/i;
+
+// Replaces values of secret-looking keys before metadata is stored or sent.
+function redactSecrets(value) {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = SENSITIVE_KEY.test(key) ? '[REDACTED]' : redactSecrets(entry);
+    }
+    return out;
+  }
+  return value;
 }
 
 // Minimal pg-shaped helper: returns { rows } and parses the JSON TEXT columns
@@ -70,6 +95,7 @@ function query(sql, params = []) {
 }
 
 // JSON Schema validator for Score specs
+// @ts-ignore - AJV types not installed in pre-commit env
 const ajv = new Ajv();
 const scoreSchemaV1 = {
   type: 'object',
@@ -146,6 +172,7 @@ async function loadPlugins() {
 async function initDatabase() {
   db = new DatabaseSync(DATABASE_PATH);
   db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA busy_timeout = 5000');
   db.exec(`
     CREATE TABLE IF NOT EXISTS score_specs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +198,26 @@ async function initDatabase() {
 
 // score-compose integration (DX-003)
 
+// Serializes compose generation per workload in this single-process service.
+const composeLocks = new Map();
+
+async function withComposeLock(name, fn) {
+  const previous = composeLocks.get(name) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => current);
+  composeLocks.set(name, tail);
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (composeLocks.get(name) === tail) composeLocks.delete(name);
+  }
+}
+
 // Generates a docker-compose manifest from a Score spec via the score-compose
 // CLI. Runs in an isolated per-workload directory since `score-compose init`
 // writes state (.score-compose/) into its cwd.
@@ -181,31 +228,33 @@ async function generateComposeFromSpec(name, specPath) {
     throw new Error('Invalid workload name');
   }
 
-  const compoundProjectsDir = path.resolve(SPECS_DIR, '.compose-projects');
-  const projectDir = path.resolve(compoundProjectsDir, name);
-  if (!projectDir.startsWith(compoundProjectsDir + path.sep)) {
-    throw new Error('Resolved project directory escapes .compose-projects');
-  }
-  await fs.mkdir(projectDir, { recursive: true });
+  return withComposeLock(name, async () => {
+    const compoundProjectsDir = path.resolve(SPECS_DIR, '.compose-projects');
+    const projectDir = path.resolve(compoundProjectsDir, name);
+    if (!projectDir.startsWith(compoundProjectsDir + path.sep)) {
+      throw new Error('Resolved project directory escapes .compose-projects');
+    }
+    await fs.mkdir(projectDir, { recursive: true });
 
-  const scoreComposeStateDir = path.join(projectDir, '.score-compose');
-  const alreadyInitialized = await fs
-    .access(scoreComposeStateDir)
-    .then(() => true)
-    .catch(() => false);
+    const scoreComposeStateDir = path.join(projectDir, '.score-compose');
+    const alreadyInitialized = await fs
+      .access(scoreComposeStateDir)
+      .then(() => true)
+      .catch(() => false);
 
-  if (!alreadyInitialized) {
-    await execFileAsync('score-compose', ['init', '--no-sample', '-p', name], {
+    if (!alreadyInitialized) {
+      await execFileAsync('score-compose', ['init', '--no-sample', '-p', name], {
+        cwd: projectDir,
+      });
+    }
+
+    const outputPath = path.join(projectDir, 'compose.yaml');
+    await execFileAsync('score-compose', ['generate', specPath, '-o', outputPath], {
       cwd: projectDir,
     });
-  }
 
-  const outputPath = path.join(projectDir, 'compose.yaml');
-  await execFileAsync('score-compose', ['generate', specPath, '-o', outputPath], {
-    cwd: projectDir,
+    return { outputPath, compose: await fs.readFile(outputPath, 'utf8') };
   });
-
-  return { outputPath, compose: await fs.readFile(outputPath, 'utf8') };
 }
 
 // Notifies uFawkesPipe that a workload's spec changed, so it can pick up a
@@ -234,7 +283,7 @@ async function triggerPipelineWebhook(workload, action, metadata) {
         variables: {
           SCORE_WORKLOAD: String(workload),
           SCORE_ACTION: String(action),
-          SCORE_METADATA: JSON.stringify(metadata ?? {}),
+          SCORE_METADATA: JSON.stringify(redactSecrets(metadata ?? {})),
           SCORE_TIMESTAMP: new Date().toISOString(),
         },
       }),
@@ -323,19 +372,42 @@ apiApp.post('/api/v1/specs', async (req, res) => {
       }
     }
 
-    // Save spec to database
-    const result = await query(
-      `INSERT INTO score_specs (name, spec, status)
-       VALUES (?, ?, 'validated')
-       ON CONFLICT (name)
-       DO UPDATE SET spec = excluded.spec, version = score_specs.version + 1, updated_at = CURRENT_TIMESTAMP, status = 'validated'
-       RETURNING *`,
-      [name, JSON.stringify(spec)]
-    );
+    // Write the spec file before the database row: a failed write must not
+    // leave a row pointing at a missing file.
+    const specsRoot = path.resolve(SPECS_DIR);
+    const specPath = path.resolve(specsRoot, `${name}.yaml`);
+    if (!specPath.startsWith(specsRoot + path.sep)) {
+      return res.status(400).json({
+        error: 'Invalid workload name. Use only lowercase letters, numbers, and hyphens.',
+      });
+    }
+    const specYaml = YAML.stringify(spec);
+    let previousSpec = null;
+    try {
+      previousSpec = await fs.readFile(specPath, 'utf8');
+    } catch {
+      // new spec
+    }
+    await fs.writeFile(specPath, specYaml);
 
-    // Save spec to file system
-    const specPath = path.join(SPECS_DIR, `${name}.yaml`);
-    await fs.writeFile(specPath, YAML.stringify(spec));
+    let result;
+    try {
+      result = await query(
+        `INSERT INTO score_specs (name, spec, status)
+         VALUES (?, ?, 'validated')
+         ON CONFLICT (name)
+         DO UPDATE SET spec = excluded.spec, version = score_specs.version + 1, updated_at = CURRENT_TIMESTAMP, status = 'validated'
+         RETURNING *`,
+        [name, JSON.stringify(spec)]
+      );
+    } catch (error) {
+      if (previousSpec !== null) {
+        await fs.writeFile(specPath, previousSpec).catch(() => {});
+      } else {
+        await fs.unlink(specPath).catch(() => {});
+      }
+      throw error;
+    }
 
     // Generate docker-compose manifest via score-compose (best-effort: a
     // missing/failing CLI must not block spec creation, which already
@@ -362,21 +434,51 @@ apiApp.post('/api/v1/specs', async (req, res) => {
 apiApp.delete('/api/v1/specs/:name', async (req, res) => {
   try {
     const { name } = req.params;
-    const result = await query(
-      'DELETE FROM score_specs WHERE name = ? RETURNING *',
-      [name]
-    );
+    if (!/^[a-z0-9-]+$/.test(name)) {
+      return res.status(400).json({
+        error: 'Invalid workload name. Use only lowercase letters, numbers, and hyphens.',
+      });
+    }
 
-    if (result.rows.length === 0) {
+    const existing = await query('SELECT * FROM score_specs WHERE name = ?', [name]);
+    if (existing.rows.length === 0) {
       return res.status(404).json({ error: 'Spec not found' });
     }
 
-    // Delete spec file
-    const specPath = path.join(SPECS_DIR, `${name}.yaml`);
+    // Remove the file first, then the row; restore the file if the row delete fails.
+    const specsRoot = path.resolve(SPECS_DIR);
+    const specPath = path.resolve(specsRoot, `${name}.yaml`);
+    if (!specPath.startsWith(specsRoot + path.sep)) {
+      return res.status(400).json({
+        error: 'Invalid workload name. Use only lowercase letters, numbers, and hyphens.',
+      });
+    }
+    let fileContent = null;
     try {
+      fileContent = await fs.readFile(specPath, 'utf8');
       await fs.unlink(specPath);
     } catch (error) {
-      console.log('Spec file not found:', error.message);
+      if (error.code !== 'ENOENT') throw error;
+    }
+
+    let result;
+    try {
+      result = await query(
+        'DELETE FROM score_specs WHERE name = ? RETURNING *',
+        [name]
+      );
+    } catch (error) {
+      if (fileContent !== null) {
+        await fs.writeFile(specPath, fileContent).catch(() => {});
+      }
+      throw error;
+    }
+
+    if (result.rows.length === 0) {
+      if (fileContent !== null) {
+        await fs.writeFile(specPath, fileContent).catch(() => {});
+      }
+      return res.status(404).json({ error: 'Spec not found' });
     }
 
     res.json({ message: 'Spec deleted', spec: result.rows[0] });
@@ -430,12 +532,14 @@ webhookApp.post('/webhooks/pipeline/trigger', async (req, res) => {
       return res.status(400).json({ error: 'workload and action are required' });
     }
 
+    const safeMetadata = redactSecrets(metadata || {});
+
     // Create pipeline run
     const result = await query(
       `INSERT INTO pipeline_runs (workload, action, status, metadata)
        VALUES (?, ?, 'running', ?)
        RETURNING *`,
-      [workload, action, JSON.stringify(metadata || {})]
+      [workload, action, JSON.stringify(safeMetadata)]
     );
 
     const pipelineRun = result.rows[0];
@@ -444,33 +548,12 @@ webhookApp.post('/webhooks/pipeline/trigger', async (req, res) => {
     for (const [pluginName, plugin] of plugins) {
       if (plugin.onPipelineTrigger) {
         try {
-          await plugin.onPipelineTrigger(workload, action, metadata);
+          await plugin.onPipelineTrigger(workload, action, safeMetadata);
         } catch (error) {
           console.error(`Plugin ${pluginName} trigger failed:`, error);
         }
       }
     }
-
-    // Simulate pipeline execution (in real implementation, this would trigger actual pipeline)
-    setTimeout(async () => {
-      try {
-        await query(
-          `UPDATE pipeline_runs SET status = 'completed', completed_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          [pipelineRun.id]
-        );
-      } catch (error) {
-        console.error('Failed to update pipeline status:', error);
-        // Attempt to mark as failed
-        try {
-          await query(
-            `UPDATE pipeline_runs SET status = 'failed', completed_at = CURRENT_TIMESTAMP WHERE id = ?`,
-            [pipelineRun.id]
-          );
-        } catch (updateError) {
-          console.error('Failed to mark pipeline as failed:', updateError);
-        }
-      }
-    }, 5000);
 
     res.status(202).json({
       message: 'Pipeline triggered',
@@ -482,13 +565,55 @@ webhookApp.post('/webhooks/pipeline/trigger', async (req, res) => {
   }
 });
 
+// Pipeline status callback (called by the pipeline runner when a run finishes)
+webhookApp.post('/webhooks/pipeline/:id/status', async (req, res) => {
+  if (!PIPELINE_CALLBACK_TOKEN) {
+    return res.status(503).json({ error: 'Pipeline callback token not configured' });
+  }
+
+  const auth = req.headers.authorization || '';
+  if (auth !== `Bearer ${PIPELINE_CALLBACK_TOKEN}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid pipeline run id' });
+  }
+
+  const { status } = req.body || {};
+  if (!['running', 'completed', 'failed'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+
+  try {
+    const result = await query(
+      `UPDATE pipeline_runs
+       SET status = ?,
+           completed_at = CASE WHEN ? IN ('completed', 'failed') THEN CURRENT_TIMESTAMP ELSE completed_at END
+       WHERE id = ?
+       RETURNING *`,
+      [status, status, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Pipeline run not found' });
+    }
+
+    res.json({ message: 'Pipeline status updated', pipelineRun: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating pipeline status:', error);
+    res.status(500).json({ error: 'Failed to update pipeline status' });
+  }
+});
+
 // Generic webhook endpoint for integrations
 webhookApp.post('/webhooks/:integration/:event', async (req, res) => {
   try {
     const { integration, event } = req.params;
     const payload = req.body;
 
-    console.log(`Webhook received: ${integration}/${event}`, payload);
+    console.log(`Webhook received: ${integration}/${event}`);
 
     // Trigger integration plugins
     for (const [pluginName, plugin] of plugins) {
@@ -556,8 +681,11 @@ if (require.main === module) {
 }
 
 module.exports = {
+  apiApp,
+  webhookApp,
   generateComposeFromSpec,
   triggerPipelineWebhook,
+  redactSecrets,
   initDatabase,
   query,
   loadPlugins,

@@ -1,4 +1,4 @@
-.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template doctor backstage-bundle dev
+.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-js test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template doctor backstage-bundle dev backup
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -104,6 +104,19 @@ test-unit: ## Run unit tests
 
 test-quiet: ## Run unit tests, printing failures only
 	pytest tests/unit/ -q --tb=short
+
+test-js: ## Run JavaScript tests (score-service and plugin-manager)
+	cd score-service && npm ci --no-audit --no-fund && npm test
+	cd plugin-manager && npm ci --no-audit --no-fund && npm test
+
+backup: ## Archive the Backstage and Score SQLite volumes into backups/
+	@mkdir -p backups
+	@ts=$$(date -u +%Y%m%dT%H%M%SZ); \
+	for spec in "developerd-backstage-data:backstage" "developerd-score-data:score"; do \
+		vol=$${spec%%:*}; name=$${spec##*:}; \
+		docker run --rm -v "$$vol:/data:ro" -v "$(CURDIR)/backups:/backup" alpine:3.20 tar czf "/backup/$${name}-$$ts.tar.gz" -C /data . && \
+		echo "backups/$${name}-$$ts.tar.gz"; \
+	done
 
 test-integration: ## Run integration tests (requires Docker)
 	pytest tests/integration/ -v --tb=short

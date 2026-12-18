@@ -1,0 +1,3 @@
+plugins/
+*.test.js
+node_modules/
