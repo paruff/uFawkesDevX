@@ -5,6 +5,21 @@ All notable changes to uFawkesDevX will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1](https://github.com/paruff/uFawkesDevX/compare/v1.4.0...v1.4.1) (2026-12-18)
+
+
+### Fixed
+
+* **deps:** bump same-major fixes for new HIGH Trivy findings ([#179](https://github.com/paruff/uFawkesDevX/issues/179)) ([d173983](https://github.com/paruff/uFawkesDevX/commit/d173983e1633fbc05d5f7efd89e1ec0cbe1abded))
+* **repo-audit:** harden local platform from ponytail-audit findings ([#182](https://github.com/paruff/uFawkesDevX/issues/182)) ([372b33a](https://github.com/paruff/uFawkesDevX/commit/372b33a5492e0a5c364c6241c70f719451f4e80b))
+
+
+### Chores
+
+* **ci:** bump uFawkesPipe hooks to v3.1.0 ([#170](https://github.com/paruff/uFawkesDevX/issues/170)) ([94f70ce](https://github.com/paruff/uFawkesDevX/commit/94f70ce0095084b6268477bd4c0926c976db5fa3))
+* **ci:** bump uFawkesPipe reusables to v3.1.0 ([#169](https://github.com/paruff/uFawkesDevX/issues/169)) ([ebf6722](https://github.com/paruff/uFawkesDevX/commit/ebf6722da4342dab57f60ee41c2d64b15faa72c3))
+* **opencode:** update the shift-left plugin to Pipe v3.1.0 ([#171](https://github.com/paruff/uFawkesDevX/issues/171)) ([967b0c8](https://github.com/paruff/uFawkesDevX/commit/967b0c840008d3bdf5a8cdb985dfbc826dda02f0))
+
 ## [1.4.0](https://github.com/paruff/uFawkesDevX/compare/v1.3.0...v1.4.0) (2026-11-17)
 
 
