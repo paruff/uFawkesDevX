@@ -2,7 +2,7 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const morgan = require('morgan');
 const { DatabaseSync } = require('node:sqlite');
-const Ajv = require('ajv').default;
+const Ajv = require('ajv');
 const YAML = require('yaml');
 const fs = require('fs').promises;
 const path = require('path');
@@ -84,6 +84,7 @@ function query(sql, params = []) {
 }
 
 // JSON Schema validator for Score specs
+// @ts-ignore - AJV types not installed in pre-commit env
 const ajv = new Ajv();
 const scoreSchemaV1 = {
   type: 'object',
