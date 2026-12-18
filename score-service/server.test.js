@@ -36,7 +36,7 @@ async function jsonRequest(url, options = {}) {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   });
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, headers: res.headers, body: await res.json() };
 }
 
 test('triggerPipelineWebhook sends a Woodpecker create-pipeline request and does not throw on success', async () => {
@@ -299,6 +299,20 @@ test('accepts a scaffolder-shaped spec with no plugins, then deletes row and fil
     await assert.rejects(fs.access(path.join(specsDir, 'demo.yaml')));
     const list = await jsonRequest(`${url}/api/v1/specs`);
     assert.deepEqual(list.body.specs, []);
+    assert.match(list.headers.get('ratelimit-policy'), /^300;/);
+
+    const badSpec = {
+      apiVersion: 'score.dev/v1b1',
+      metadata: { name: '../evil' },
+      containers: { evil: { image: 'nginx:latest' } },
+    };
+    const badCreate = await jsonRequest(`${url}/api/v1/specs`, {
+      method: 'POST',
+      body: JSON.stringify(badSpec),
+    });
+    assert.equal(badCreate.status, 400);
+    const badDelete = await jsonRequest(`${url}/api/v1/specs/..%2Fevil`, { method: 'DELETE' });
+    assert.equal(badDelete.status, 400);
   } finally {
     await close(server);
     await fs.rm(base, { recursive: true, force: true });

@@ -1,0 +1,12 @@
+{
+  "name": "ufawkesdevx",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Developer Experience plane of the Fawkes IDP family",
+  "scripts": {
+    "lint": "eslint score-service plugin-manager docs/examples"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5"
+  }
+}

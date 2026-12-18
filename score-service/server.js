@@ -6,6 +6,7 @@ const Ajv = require('ajv');
 const YAML = require('yaml');
 const fs = require('fs').promises;
 const path = require('path');
+const { rateLimit } = require('express-rate-limit');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 
@@ -21,6 +22,16 @@ apiApp.use(morgan('combined'));
 
 webhookApp.use(bodyParser.json());
 webhookApp.use(morgan('combined'));
+
+// Defense in depth for direct loopback access; the gateway also rate-limits.
+const rateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+apiApp.use(rateLimiter);
+webhookApp.use(rateLimiter);
 
 // Configuration
 const API_PORT = process.env.API_PORT || 8081;
@@ -363,7 +374,13 @@ apiApp.post('/api/v1/specs', async (req, res) => {
 
     // Write the spec file before the database row: a failed write must not
     // leave a row pointing at a missing file.
-    const specPath = path.join(SPECS_DIR, `${name}.yaml`);
+    const specsRoot = path.resolve(SPECS_DIR);
+    const specPath = path.resolve(specsRoot, `${name}.yaml`);
+    if (!specPath.startsWith(specsRoot + path.sep)) {
+      return res.status(400).json({
+        error: 'Invalid workload name. Use only lowercase letters, numbers, and hyphens.',
+      });
+    }
     const specYaml = YAML.stringify(spec);
     let previousSpec = null;
     try {
@@ -429,7 +446,13 @@ apiApp.delete('/api/v1/specs/:name', async (req, res) => {
     }
 
     // Remove the file first, then the row; restore the file if the row delete fails.
-    const specPath = path.join(SPECS_DIR, `${name}.yaml`);
+    const specsRoot = path.resolve(SPECS_DIR);
+    const specPath = path.resolve(specsRoot, `${name}.yaml`);
+    if (!specPath.startsWith(specsRoot + path.sep)) {
+      return res.status(400).json({
+        error: 'Invalid workload name. Use only lowercase letters, numbers, and hyphens.',
+      });
+    }
     let fileContent = null;
     try {
       fileContent = await fs.readFile(specPath, 'utf8');
