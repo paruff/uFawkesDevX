@@ -101,7 +101,7 @@ jobs:
   tests:
     name: Tests
     needs: [build]
-    uses: paruff/ufawkespipe/.github/workflows/reusable-tests.yml@82f71c11a71824aa39304ccdb5ef022815449649 # v3.1.0
+    uses: paruff/ufawkespipe/.github/workflows/reusable-tests.yml@a16b0d5d1c92caec89decc179d5d1b6aa640539b # v3.1.1
     with:
       test-tiers: "unit"
       python-version: "3.11"
