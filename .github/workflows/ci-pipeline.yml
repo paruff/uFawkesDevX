@@ -32,7 +32,7 @@ jobs:
   lint:
     name: Static Analysis
     needs: [preflight]
-    uses: paruff/ufawkespipe/.github/workflows/reusable-lint.yml@82f71c11a71824aa39304ccdb5ef022815449649 # v3.1.0
+    uses: paruff/ufawkespipe/.github/workflows/reusable-lint.yml@a16b0d5d1c92caec89decc179d5d1b6aa640539b # v3.1.1
     with:
       # Matches the repo's pre-commit formatter (ruff-format); the reusable
       # workflow's default is black, which disagrees with ruff on assert layout.
