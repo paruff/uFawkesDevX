@@ -31,7 +31,9 @@ jobs:
           curl -fsS -u backstage:local-only -d grant_type=authorization_code -d "code=$code" -d "redirect_uri=$cb" http://localhost:5556/dex/token > t.json
           curl -fsS -H "Authorization: Bearer $(jq -r .access_token t.json)" http://localhost:5556/dex/userinfo | jq .
           test "$(curl -fsS -H "Authorization: Bearer $(jq -r .access_token t.json)" http://localhost:5556/dex/userinfo | jq -r .preferred_username)" = learner
-          docker run --rm --network fawkes-net busybox nslookup backstage || true
+          docker compose -f compose.yaml up -d --build --no-deps --wait --wait-timeout 200 gateway score-service plugin-manager
+          docker run --rm --network fawkes-net busybox wget -qO- http://backstage:5556/dex/healthz
+          docker compose -f compose.yaml ps
   advisories:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -40,6 +42,6 @@ jobs:
       - name: High and critical findings with no ignore list
         run: |
           : > /tmp/none
-          docker run --rm -v "$PWD:/src:ro" -v /tmp/none:/none:ro ghcr.io/aquasecurity/trivy:0.76.0 fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignorefile /none --format json /src > r.json
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/none:/none:ro ghcr.io/aquasecurity/trivy:0.76.2 fs --quiet --offline-scan --scanners vuln --severity HIGH,CRITICAL --ignorefile /none --format json /src > r.json
           jq -r '.Results[] | .Target as $t | (.Vulnerabilities // [])[] | [$t, .PkgName, .InstalledVersion, (.FixedVersion // "-"), .Severity, .VulnerabilityID] | @tsv' r.json | sort
           echo "total: $(jq '[.Results[].Vulnerabilities // [] | .[]] | length' r.json)"

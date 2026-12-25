@@ -48,7 +48,9 @@ def test_the_test_login_is_a_user_in_the_catalog():
     """The image admits only people who have a User entity, matched by username."""
     users = {
         doc["metadata"]["name"]
-        for doc in yaml.safe_load_all((BACKSTAGE / "catalog" / "users.yaml").read_text())
+        for doc in yaml.safe_load_all(
+            (BACKSTAGE / "catalog" / "users.yaml").read_text()
+        )
         if doc["kind"] == "User"
     }
     logins = {p["preferredUsername"] for p in _dex()["staticPasswords"]}

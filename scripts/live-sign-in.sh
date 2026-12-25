@@ -12,7 +12,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { curl -fsSL --max-time 20 -b "$work/cookies" -c "$work/cookies" "$@"; }
 
-cat >"$work/token.py" <<'PY'
+cat > "$work/token.py" << 'PY'
 # The last page hands the browser a URL-encoded JSON answer, with a token or an error in it.
 import re
 import sys
@@ -33,8 +33,8 @@ attempt() {
     "$backstage/api/auth/oidc/start?env=production&flow=popup&scope=openid%20profile%20email&origin=$backstage") || return 1
   fetch -o "$work/result.html" --data-urlencode "login=$email" --data-urlencode "password=$password" "$form" || return 1
   token=$(python3 "$work/token.py" "$work/result.html") || return 1
-  systems=$(fetch -H "Authorization: Bearer $token" "$backstage/api/catalog/entities?filter=kind=system" |
-    python3 -c 'import json, sys; print(len(json.load(sys.stdin)))') || return 1
+  systems=$(fetch -H "Authorization: Bearer $token" "$backstage/api/catalog/entities?filter=kind=system" \
+    | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))') || return 1
   if [ "$systems" -lt 1 ]; then
     echo "signed in, but the catalog has no systems yet" >&2
     return 1
