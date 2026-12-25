@@ -82,6 +82,9 @@ Cookiecutter templates that scaffold a new service pre-wired for this
 platform: a pinned devcontainer, a Score workload spec, and a
 `.fawkespipe.yml` CI/CD contract. See [docs/golden-paths.md](docs/golden-paths.md).
 
+Deploy one to staging and production on your machine with `make deploy`. See
+[docs/local-deploy.md](docs/local-deploy.md).
+
 ## Score integration
 
 Score workload specs (`score.yaml`) describe a service declaratively; the

@@ -92,6 +92,9 @@ services:
       - "80:80"
 ```
 
+`make deploy` uses the same tool in this container and runs the result from your
+shell ([local-deploy.md](local-deploy.md)). The service itself never starts a workload.
+
 ## Pipeline webhook trigger
 
 The trigger follows uFawkesPipe's

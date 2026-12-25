@@ -26,6 +26,8 @@ You'll be prompted for `project_name`, `project_slug`, `language`, and
 - `score.yaml` — `score.dev/v1b1` workload spec.
 - `.fawkespipe.yml` — uFawkesPipe build/test/deploy contract.
 - `Dockerfile`, `README.md`, `src/`, `tests/`.
+- `deploy/staging.env`, `deploy/production.env` — settings for `make deploy`
+  (see [local-deploy.md](local-deploy.md)).
 
 ## Open in Coder
 
