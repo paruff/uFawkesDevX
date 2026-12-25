@@ -9,7 +9,7 @@ This document outlines important security considerations for the Developer Contr
 ### Development Mode (Current Configuration)
 
 - Local authentication only (no OAuth/OIDC)
-- Guest access enabled in Backstage
+- Backstage sign-in through a local Dex, with one test login that has a default password
 - CORS allows all origins (\*)
 - Docker socket mounted in containers (for Che and Plugin Manager)
 - Example passwords in .env.example (MUST be changed before use)
@@ -30,14 +30,14 @@ Before deploying to production, you **must** address the following:
 
 - Local authentication only
 - No API authentication
-- Guest access enabled
+- One shared test login for Backstage (`backstage/dex.yaml`)
 
 ### Production Requirements
 
 1. **Enable OAuth/OIDC** in Backstage
 
    - Configure auth providers (GitHub, Google, Okta, etc.)
-   - Remove guest provider
+   - Remove the test login and the default secrets
    - Implement proper user/role management
 
 2. **Add API Authentication**
@@ -329,7 +329,7 @@ trivy image developerd/score-service:1.0.0
 
 Before production deployment:
 
-- [ ] Remove guest authentication from Backstage
+- [ ] Remove the test login from `backstage/dex.yaml`
 - [ ] Implement OAuth/OIDC authentication
 - [ ] Add API authentication (JWT/API keys)
 - [ ] Replace wildcard CORS with specific domains

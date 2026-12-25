@@ -38,9 +38,9 @@ staticClients:
     redirectURIs:
       - "{{ .Env.BACKEND_BASE_URL }}/api/auth/oidc/handler/frame"
 staticPasswords:
-  # Password: fawkes-local
+  # The password is BACKSTAGE_PASSWORD in .env
   - email: learner@example.com
-    hash: "$2b$10$E7azZHFZERDz1RUG39aGIuWvNY8eXWAP93I7gjMkCEOWP5gHI0pgy"
+    hash: "{{ crypto.Bcrypt 10 .Env.BACKSTAGE_PASSWORD }}"
     username: learner
     # Must match a User in catalog/users.yaml: Backstage admits nobody else
     preferredUsername: learner

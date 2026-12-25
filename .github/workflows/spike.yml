@@ -20,9 +20,9 @@ jobs:
           cb=http://localhost:7007/api/auth/oidc/handler/frame
           form=$(curl -fsSL -c j -b j -o form.html -w '%{url_effective}' "http://localhost:5556/dex/auth?client_id=backstage&redirect_uri=$cb&response_type=code&scope=openid%20profile%20email&state=s&nonce=n")
           echo "form: ${form%%\?*}"
-          for pw in wrong fawkes-local; do
+          for pw in wrong "$(docker compose exec -T dex printenv BACKSTAGE_PASSWORD)"; do
             loc=$(curl -sS -c j -b j -o out.html -w '%{http_code} %{redirect_url}' --data-urlencode login=learner@example.com --data-urlencode "password=$pw" "$form")
-            echo "$pw: ${loc%%code=*}"
+            echo "login: ${loc%%code=*}"
           done
           url=${loc#* }
           while [[ $url == http://localhost:5556/* ]]; do url=$(curl -sS -c j -b j -o /dev/null -w '%{redirect_url}' "$url"); done

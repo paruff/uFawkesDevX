@@ -6,7 +6,8 @@ set -euo pipefail
 
 backstage=${BACKEND_BASE_URL:-http://localhost:7007}
 email=learner@example.com
-password=fawkes-local
+# Ask the running Dex, so a password changed in .env works here too
+password=$(docker compose exec -T dex printenv BACKSTAGE_PASSWORD)
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

@@ -71,7 +71,7 @@ External Access Points:
 - Software templates (scaffolder)
 - Tech docs
 - Integration with Score and Che
-- Local guest authentication
+- Sign-in through a local Dex, with one test login (`backstage/dex.yaml`)
 
 **Catalog Entities**:
 

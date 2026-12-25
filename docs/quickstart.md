@@ -43,8 +43,9 @@ Set `CODER_ACCESS_URL=http://<that-ip>:7080` in `.env`.
 make build && make up
 ```
 
-`make build` first bundles the Backstage backend on the host, so it needs
-Node 22 or 24 (`brew install node@24`). Nothing else is required on a clean clone.
+Backstage comes as a finished image, so you need only Docker. Sign in to it at
+`http://localhost:7007` as `learner@example.com`, password `fawkes-local`. That login
+works on this machine only.
 
 ## 4. Coder first-run
 
@@ -60,10 +61,10 @@ steps.
 
 ## 5. Smoke test checklist
 
-- [ ] `make status` shows all 5 services running
+- [ ] `make status` shows all 6 services running
 - [ ] `make health` reports healthy for `coder`, `backstage`, `score-service`, `plugin-manager`, `gateway`
 - [ ] Coder UI loads at `CODER_ACCESS_URL` and admin login succeeds
-- [ ] Backstage UI loads at `http://localhost:7007` and the catalog lists all 5 uFawkes planes
+- [ ] `scripts/live-sign-in.sh` passes, and the catalog lists all 5 uFawkes planes
 - [ ] `make coder-push-template` succeeds
 - [ ] A workspace created from the template reaches "Running" and connects
 - [ ] `make api-test` gets a successful response from the Score API through the gateway
@@ -71,6 +72,9 @@ steps.
 
 ## Troubleshooting
 
+- **Backstage's sign-in window shows an error** — Backstage reads Dex's settings once,
+  when it starts. Run `docker compose restart dex backstage`. If you changed
+  `BACKSTAGE_PORT` or `DEX_PORT`, change `APP_BASE_URL` and `BACKEND_BASE_URL` to match.
 - **Coder stuck on "Connecting..."** — `CODER_ACCESS_URL` is probably set to
   `localhost`. Re-check step 2.
 - **Backstage or Score can't write their database** — check the

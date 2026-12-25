@@ -19,6 +19,7 @@ def _dex() -> dict:
     text = text.replace("{{ .Env.DEX_PORT }}", "5556")
     text = text.replace("{{ .Env.BACKEND_BASE_URL }}", "http://localhost:7007")
     text = text.replace("{{ .Env.DEX_CLIENT_SECRET }}", "x")
+    text = text.replace("{{ crypto.Bcrypt 10 .Env.BACKSTAGE_PASSWORD }}", "x")
     assert "{{" not in text, "a template value this test does not know"
     return yaml.safe_load(text)
 
