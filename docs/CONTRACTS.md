@@ -13,7 +13,7 @@
 | Aspect | Value |
 |---|---|
 | Direction | None. uFawkesDevX consumes no external database ([ADR-0001](adr/0001-no-separate-database-service.md)) |
-| Storage | `score-service`: SQLite at `/data/score.db` (`score-data` volume). Backstage: SQLite files in `/data` (`backstage-data` volume). Coder: built-in Postgres under `/home/coder` |
+| Storage | `score-service`: SQLite at `/data/score.db` (`score-data` volume). Backstage: SQLite files in `/home/node` (`backstage-data` volume). Coder: built-in Postgres under `/home/coder` |
 | Owner | This repo |
 | Breaking change | Moving a component off SQLite or Coder's built-in Postgres, or renaming a data volume |
 | Verification | `make up && make health`; restart the stack and confirm Score specs and the Backstage catalog persist |

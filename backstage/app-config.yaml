@@ -20,6 +20,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+# Layered over the config inside the Backstage image, which sets up the plugins and the Dex sign-in.
 app:
   title: Developer Control Plane
   baseUrl: ${APP_BASE_URL}
@@ -42,12 +43,7 @@ backend:
   database:
     client: better-sqlite3
     connection:
-      directory: /data
-
-# Local authentication configuration
-auth:
-  providers:
-    guest: {}
+      directory: /home/node
 
 integrations:
   # Integration with Score service

@@ -18,7 +18,7 @@ developers a pre-wired starting point in one command.
 │  ║  External Postgres       ║   ║  uFawkesDevX (this repo)                    ║    │
 │  ║  postgres:5432           ║   ║                                             ║    │
 │  ║  (source TBD, #57)       ║   ║  gateway:8000  (nginx:1.27-alpine)          ║    │
-│  ╚══════════════════════════╝   ║  backstage:7007  (custom build)             ║    │
+│  ╚══════════════════════════╝   ║  backstage:7007  (fawkes-backstage image)   ║    │
 │            ▲   ▲               ║  score-service:8081/8082  (custom build)     ║    │
 │            │   │               ║  plugin-manager:8083  (custom build)         ║    │
 │     Coder DB   Backstage DB    ║  coder:7080  (ghcr.io/coder/coder:2.34.3)   ║    │
@@ -46,7 +46,8 @@ developers a pre-wired starting point in one command.
 | Service | Port | Role |
 | --- | --- | --- |
 | Coder | 7080 | Cloud IDE — provisions ephemeral devcontainer workspaces |
-| Backstage | 7007 | Service catalog and scaffolding UI |
+| Backstage | 7007 | Service catalog and scaffolding UI, from [our own image](https://github.com/uFawkes/fawkes-backstage) |
+| Dex | 5556 | Signs people in to Backstage. Local test login: `learner@example.com`, password `fawkes-local` |
 | Score service | 8081 (API), 8082 (webhooks) | Validates Score workload specs, triggers uFawkesPipe |
 | Plugin Manager | 8083 | Manages platform extensions and plugins |
 | Gateway | 8000 | Unified entry point — `/api/score`, `/api/plugins` |
