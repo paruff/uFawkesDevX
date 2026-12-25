@@ -1,0 +1,45 @@
+name: Spike Backstage switch
+on:
+  push:
+    branches: [spike/own-backstage-image]
+permissions:
+  contents: read
+jobs:
+  dex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Dex starts from compose.yaml and signs the test login in
+        run: |
+          cp .env.example .env
+          make network
+          docker compose -f compose.yaml up -d --wait --wait-timeout 60 dex || { docker compose -f compose.yaml logs dex; exit 1; }
+          docker compose -f compose.yaml logs dex | tail -20
+          curl -fsS http://localhost:5556/dex/.well-known/openid-configuration | jq '{issuer, authorization_endpoint}'
+          cb=http://localhost:7007/api/auth/oidc/handler/frame
+          form=$(curl -fsSL -c j -b j -o form.html -w '%{url_effective}' "http://localhost:5556/dex/auth?client_id=backstage&redirect_uri=$cb&response_type=code&scope=openid%20profile%20email&state=s&nonce=n")
+          echo "form: ${form%%\?*}"
+          for pw in wrong fawkes-local; do
+            loc=$(curl -sS -c j -b j -o out.html -w '%{http_code} %{redirect_url}' --data-urlencode login=learner@example.com --data-urlencode "password=$pw" "$form")
+            echo "$pw: ${loc%%code=*}"
+          done
+          url=${loc#* }
+          while [[ $url == http://localhost:5556/* ]]; do url=$(curl -sS -c j -b j -o /dev/null -w '%{redirect_url}' "$url"); done
+          echo "back to: ${url%%\?*}"
+          code=$(python3 -c 'import sys,urllib.parse as u; print(u.parse_qs(u.urlparse(sys.argv[1]).query)["code"][0])' "$url")
+          curl -fsS -u backstage:local-only -d grant_type=authorization_code -d "code=$code" -d "redirect_uri=$cb" http://localhost:5556/dex/token > t.json
+          curl -fsS -H "Authorization: Bearer $(jq -r .access_token t.json)" http://localhost:5556/dex/userinfo | jq .
+          test "$(curl -fsS -H "Authorization: Bearer $(jq -r .access_token t.json)" http://localhost:5556/dex/userinfo | jq -r .preferred_username)" = learner
+          docker run --rm --network fawkes-net busybox nslookup backstage || true
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: High and critical findings with no ignore list
+        run: |
+          : > /tmp/none
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/none:/none:ro ghcr.io/aquasecurity/trivy:0.76.0 fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignorefile /none --format json /src > r.json
+          jq -r '.Results[] | .Target as $t | (.Vulnerabilities // [])[] | [$t, .PkgName, .InstalledVersion, (.FixedVersion // "-"), .Severity, .VulnerabilityID] | @tsv' r.json | sort
+          echo "total: $(jq '[.Results[].Vulnerabilities // [] | .[]] | length' r.json)"

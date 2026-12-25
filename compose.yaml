@@ -55,27 +55,59 @@ services:
       start_period: 15s
     restart: unless-stopped
 
-  # Backstage - Developer Portal
-  backstage:
-    build:
-      context: ./backstage
-      dockerfile: Dockerfile
-    container_name: developerd-backstage
+  # Dex - Sign-in for Backstage, with one local test account (backstage/dex.yaml)
+  # Backstage shares this container's network, so "localhost" means the same to the browser, Backstage and Dex.
+  # That is why Backstage's port and its name on fawkes-net are here.
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.0
+    container_name: developerd-dex
+    command: ["dex", "serve", "/etc/dex/devx.yaml"]
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
-      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:7007}
+      - DEX_PORT=${DEX_PORT:-5556}
+      - DEX_CLIENT_SECRET=${DEX_CLIENT_SECRET:-local-only}
       - BACKEND_BASE_URL=${BACKEND_BASE_URL:-http://localhost:7007}
-      - AUTH_PROVIDER=local
     volumes:
-      - backstage-data:/data
-      - ./backstage/catalog:/app/catalog:ro
-      - backstage-plugins:/app/plugins
+      - ./backstage/dex.yaml:/etc/dex/devx.yaml:ro
     ports:
+      - "127.0.0.1:${DEX_PORT:-5556}:${DEX_PORT:-5556}"
       - "127.0.0.1:${BACKSTAGE_PORT:-7007}:7007"
     networks:
-      - fawkes-net
+      fawkes-net:
+        aliases: [backstage, developerd-backstage]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7007/.backstage/health/v1/liveness"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:${DEX_PORT:-5556}/dex/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Backstage - Developer Portal, our own image from uFawkes/fawkes-backstage
+  backstage:
+    image: ghcr.io/paruff/fawkes-backstage:1.58.0-1
+    container_name: developerd-backstage
+    # The image's config first, then ours on top
+    command: ["node", "packages/backend", "--config", "app-config.yaml", "--config", "/etc/backstage/app-config.yaml"]
+    environment:
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:7007}
+      - BACKEND_BASE_URL=${BACKEND_BASE_URL:-http://localhost:7007}
+      - AUTH_DEX_METADATA_URL=http://localhost:${DEX_PORT:-5556}/dex/.well-known/openid-configuration
+      - AUTH_DEX_CLIENT_ID=backstage
+      - AUTH_DEX_CLIENT_SECRET=${DEX_CLIENT_SECRET:-local-only}
+      - AUTH_SESSION_SECRET=${AUTH_SESSION_SECRET:-local-only}
+    volumes:
+      # /home/node: a new volume takes its ownership from the image, and this directory is the node user's
+      - backstage-data:/home/node
+      - ./backstage/app-config.yaml:/etc/backstage/app-config.yaml:ro
+      - ./backstage/catalog:/app/catalog:ro
+      - backstage-plugins:/app/plugins
+    network_mode: service:dex
+    depends_on:
+      # Backstage reads Dex's settings once, when it starts
+      dex:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl or wget
+      test: ["CMD", "node", "-e", "fetch('http://localhost:7007/.backstage/health/v1/liveness').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 5

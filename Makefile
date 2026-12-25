@@ -1,4 +1,4 @@
-.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-js test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template deploy doctor backstage-bundle dev backup
+.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-js test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template deploy doctor dev backup
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -18,17 +18,14 @@ network: ## Create the external fawkes-net Docker network (shared with other uFa
 check-gid: ## Print the docker.sock group GID the containers see, for DOCKER_GID in .env
 	@docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine stat -c %g /var/run/docker.sock
 
-backstage-bundle: ## Build the Backstage backend bundle on the host (needs Node 22 or 24; skipped if present)
-	@test -f backstage/packages/backend/dist/bundle.tar.gz || ( cd backstage && node .yarn/releases/yarn-4.13.0.cjs install --immutable && node .yarn/releases/yarn-4.13.0.cjs tsc && node .yarn/releases/yarn-4.13.0.cjs build:backend )
-
-start: network backstage-bundle ## Start all services
+start: network ## Start all services
 	@echo "Starting Developer Control Plane..."
 	@grep -q localhost .env 2>/dev/null && echo "WARNING: CODER_ACCESS_URL must not be localhost" || true
 	docker compose -f compose.yaml up -d --wait --wait-timeout 300
 	@echo "Services healthy. Use 'make status' to check them"
 	@echo "Access the platform at http://localhost:8000"
 
-dev: network backstage-bundle ## Start with compose.override.yaml (source mounts; needs `npm install` in score-service and plugin-manager)
+dev: network ## Start with compose.override.yaml (source mounts; needs `npm install` in score-service and plugin-manager)
 	docker compose up -d
 
 up: start ## Alias for 'start' (matches compose.yaml usage docs)
@@ -47,12 +44,9 @@ logs: ## Show logs from all services
 logs-%: ## Show logs from specific service (e.g., make logs-score-service)
 	docker compose logs -f $*
 
-build: backstage-bundle ## Build all custom services (builds the Backstage bundle on the host first)
+build: ## Build all custom services
 	@echo "Building services..."
 	docker compose build
-
-build-backstage: backstage-bundle ## Build the Backstage image
-	docker compose build backstage
 
 build-%: ## Build specific service (e.g., make build-score-service)
 	docker compose build $*

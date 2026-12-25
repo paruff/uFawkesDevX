@@ -94,9 +94,16 @@ class TestDockerComposeValidation:
                 ), f"Volume '{volume_name}' should be a named volume, not a host path"
 
     def test_v0_2_service_topology(self, docker_compose_config):
-        """DX-002: exactly the 5 v0.2 services are present; postgres/che are gone."""
+        """DX-002 plus Dex, Backstage's sign-in; postgres/che are gone."""
         services = docker_compose_config["services"]
-        expected = {"coder", "backstage", "score-service", "plugin-manager", "gateway"}
+        expected = {
+            "coder",
+            "dex",
+            "backstage",
+            "score-service",
+            "plugin-manager",
+            "gateway",
+        }
         assert set(services.keys()) == expected, (
             f"Expected services {expected}, got {set(services.keys())}"
         )
@@ -109,6 +116,8 @@ class TestDockerComposeValidation:
             "fawkes-net must be external=true"
         )
         for service_name, service_config in docker_compose_config["services"].items():
+            if service_name == "backstage":
+                continue  # shares Dex's network, see test_backstage_sign_in.py
             assert "fawkes-net" in service_config.get("networks", []), (
                 f"Service '{service_name}' is not on fawkes-net"
             )
@@ -137,14 +146,12 @@ class TestDockerComposeValidation:
         env_keys = " ".join(env.keys() if isinstance(env, dict) else env)
         assert "POSTGRES" not in env_keys
         assert not backstage.get("secrets")
-        assert any(str(v).endswith("/data") for v in backstage["volumes"]), (
-            "backstage must mount a volume at /data"
-        )
+        assert "backstage-data:/home/node" in backstage["volumes"]
 
     def test_local_service_ports_bind_loopback(self, docker_compose_config):
         """Audit: local HTTP services bind 127.0.0.1, not all interfaces."""
         services = docker_compose_config["services"]
-        for name in ("backstage", "score-service", "plugin-manager", "gateway"):
+        for name in ("dex", "score-service", "plugin-manager", "gateway"):
             ports = services[name].get("ports", [])
             assert ports, f"{name} has no published ports"
             for port in ports:
