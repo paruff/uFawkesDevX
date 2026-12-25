@@ -46,6 +46,9 @@ jobs:
       - name: Live checks
         run: scripts/live-acceptance.sh
 
+      - name: Deploy, break and recover an app
+        run: scripts/live-deploy.sh
+
       - name: Capture container state on failure
         if: failure()
         run: |

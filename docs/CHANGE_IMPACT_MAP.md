@@ -34,6 +34,7 @@
 | `Makefile` | All `make` targets | Full test suite | CONTRIBUTING.md (targets section) | All |
 | `.pre-commit-config.yaml` | `pre-commit run --all-files`, CI lint stage | `pre-commit run --all-files` | CONTRIBUTING.md (local dev section) | None (host-side) |
 | `.gitleaks.toml` | CI security stage (gitleaks) | `make security-scan` | SECURITY.md | None (host-side) |
+| `scripts/deploy.sh` | `make deploy`; it runs `score-compose` and `node` inside `developerd-score` | `pytest tests/unit/test_deploy_script.py`, `scripts/live-deploy.sh` | docs/local-deploy.md | Score Service |
 | `scripts/*` | CI/script execution | Script-specific tests | docs/quickstart.md | Various |
 | `tests/*` | CI test stages | `make test` | — | None (host-side) |
 

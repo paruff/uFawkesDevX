@@ -1,4 +1,4 @@
-.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-js test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template doctor backstage-bundle dev backup
+.PHONY: test-quiet help start stop restart logs build clean health status install test test-unit test-js test-integration test-smoke test-acceptance validate pre-commit-setup pre-commit-run network check-gid up down coder-push-template deploy doctor backstage-bundle dev backup
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -148,6 +148,13 @@ pre-commit-setup: ## Install pre-commit hooks
 
 pre-commit-run: ## Run pre-commit hooks on all files
 	pre-commit run --all-files
+
+# ============================================================================
+# App Commands
+# ============================================================================
+
+deploy: ## Deploy a commit of an app here: make deploy APP=my-app ENV=staging [VERSION=<commit>]
+	@scripts/deploy.sh "$(APP)" "$(ENV)" "$(VERSION)"
 
 # ============================================================================
 # Coder Commands
