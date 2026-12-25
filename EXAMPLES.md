@@ -73,7 +73,7 @@ curl http://localhost:8081/api/v1/pipelines/hello-world | jq
 
 The platform includes a pre-configured template. Access it via Backstage:
 
-1. Open Backstage: http://localhost:7007
+1. Open Backstage: http://localhost:7007 and sign in as `learner@example.com`, password `fawkes-local`
 2. Navigate to "Create" section
 3. Select "Deploy Score Workload" template
 4. Fill in the form:

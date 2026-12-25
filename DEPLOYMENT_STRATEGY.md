@@ -30,7 +30,8 @@
 | Service | Image | Port | Healthcheck | Profile |
 |---|---|---|---|---|
 | **Gateway** | `nginx:1.27-alpine` | 8000 | `nginx -t` | core |
-| **Backstage** | Custom build (Node) | 7007 | `curl -f http://localhost:7007/.backstage/health/v1/liveness` | core |
+| **Backstage** | `ghcr.io/paruff/fawkes-backstage:1.58.0-1` | 7007 | `node` fetches `/.backstage/health/v1/liveness` | core |
+| **Dex** | `ghcr.io/dexidp/dex:v2.46.0` | 5556 | `wget http://localhost:5556/dex/healthz` | core |
 | **Score Service** | Custom build (Node) | 8081 (API), 8082 (webhooks) | `node healthcheck.js` (in Dockerfile) | core |
 | **Plugin Manager** | Custom build (Node) | 8083 | `node healthcheck.js` (in Dockerfile) | core |
 | **Coder** | `ghcr.io/coder/coder:2.34.3` | 7080 | `curl -f http://localhost:7080/healthz` | core |
@@ -115,7 +116,7 @@ make network        # create fawkes-net if missing
 make check-gid      # verify DOCKER_GID in .env
 
 # 2. Build custom images
-make build          # backstage, score-service, plugin-manager
+make build          # score-service, plugin-manager
 
 # 3. Start all services
 make up             # docker compose up -d
@@ -127,7 +128,7 @@ make health         # check all services report healthy
 **Dependency Order:**
 1. PostgreSQL (external; uFawkesRes is deprecated, replacement TBD, #57) must be running first
 2. Gateway depends on Backstage + Score Service (via `depends_on`)
-3. Backstage depends on PostgreSQL (external)
+3. Backstage depends on Dex, and shares its network: restart both together (`docker compose restart dex backstage`)
 4. Score Service depends on PostgreSQL (external)
 5. Coder depends on PostgreSQL (external)
 6. Plugin Manager has no runtime dependencies

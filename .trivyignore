@@ -1,65 +1,6 @@
-# Accepted findings in backstage/yarn.lock (transitive dependencies of the
-# scaffolded Backstage app). Each one either has no fixed version or needs a
-# major bump that Backstage's own packages do not support yet. They expire on
-# the date shown so they come back for review. Tracked in docs/KNOWN_LIMITATIONS.md.
-# Fix path: `backstage-cli versions:bump` when Backstage ships updated dependencies.
-#
-# Fixed by a same-major pin in backstage/package.json "resolutions", not ignored:
-# tar (GHSA-23hp-3jrh-7fpw and others), undici 7.30.5, websocket-driver 0.8.3,
-# adm-zip 0.6.1.
-
-# No fixed version available
-CVE-2026-93687 exp:2027-01-15
-CVE-2026-85393 exp:2027-01-15
-
-# Fix needs a major version bump of a package Backstage pins
-CVE-2026-104852 exp:2027-01-15
-CVE-2026-102990 exp:2027-01-15
-CVE-2025-25288 exp:2027-01-15
-CVE-2025-25289 exp:2027-01-15
-CVE-2025-25290 exp:2027-01-15
-CVE-2026-31808 exp:2027-01-15
-CVE-2026-104844 exp:2027-01-15
-CVE-2026-53666 exp:2027-01-15
-CVE-2026-53669 exp:2027-01-15
-CVE-2026-41907 exp:2027-01-15
-
-# Fix needs a minor bump of prismjs that react-syntax-highlighter (refractor) pins at ~1.27
-CVE-2024-53382 exp:2027-01-15
-
-# New advisories from Trivy run 43741231042. These are transitive dependencies in
-# backstage/yarn.lock, plugin-manager/package-lock.json and
-# score-service/package-lock.json and are tracked in docs/KNOWN_LIMITATIONS.md.
-# Fix path: upgrade Backstage/services when compatible transitive chains are available.
-CVE-2026-115923 exp:2027-01-15
-CVE-2026-116689 exp:2027-01-15
-CVE-2026-118773 exp:2027-01-15
-CVE-2026-118764 exp:2027-01-15
-CVE-2026-118779 exp:2027-01-15
-CVE-2026-118782 exp:2027-01-15
-CVE-2026-119187 exp:2027-01-15
-CVE-2026-119188 exp:2027-01-15
-CVE-2026-119190 exp:2027-01-15
-CVE-2026-118777 exp:2027-01-15
-CVE-2026-118778 exp:2027-01-15
-CVE-2026-119186 exp:2027-01-15
-CVE-2026-110816 exp:2027-01-15
-CVE-2026-109383 exp:2027-01-15
-CVE-2026-109829 exp:2027-01-15
-CVE-2026-87018 exp:2027-01-15
-CVE-2026-109932 exp:2027-01-15
-CVE-2026-87029 exp:2027-01-15
-
-# New advisories from the Trivy scans on PRs #176 and #169. Same-major fixes
-# were bumped in the lockfiles (body-parser, cross-spawn, dompurify,
-# http-proxy-middleware, multer, node-forge, undici, ws, websocket-driver,
-# react-router 7.x). tar stays at 7.5.22: every 7.x bump is flagged by
-# Dependency Review until tar 8.x, which Backstage does not support yet.
-# The remaining below need a major bump that Backstage or the services do not
-# support yet; tracked in docs/KNOWN_LIMITATIONS.md.
-# Fix path: upgrade Backstage/services when compatible transitive chains are available.
-CVE-2026-109461 exp:2027-01-15
-CVE-2026-139998 exp:2027-01-15
+# Accepted findings, all in tar 7.5.22 (plugin-manager/package-lock.json). Most need tar 8, and
+# Dependency Review flags every 7.x bump. They expire on the date shown so they come back for review.
+# Tracked in docs/KNOWN_LIMITATIONS.md (KL-16).
 CVE-2026-140118 exp:2027-01-15
 CVE-2026-140119 exp:2027-01-15
 CVE-2026-140229 exp:2027-01-15

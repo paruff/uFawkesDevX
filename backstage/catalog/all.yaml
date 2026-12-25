@@ -30,4 +30,5 @@ spec:
     - ./components.yaml
     - ./systems.yaml
     - ./planes.yaml
+    - ./users.yaml
     - ./templates/score-workload.yaml

@@ -2,15 +2,7 @@
 
 from pathlib import Path
 
-import yaml
-
 REPO_ROOT = Path(__file__).parent.parent.parent
-
-
-def test_backstage_guest_auth_not_allowed_outside_development():
-    config = yaml.safe_load((REPO_ROOT / "backstage" / "app-config.yaml").read_text())
-    guest = config["auth"]["providers"]["guest"] or {}
-    assert "dangerouslyAllowOutsideDevelopment" not in guest
 
 
 def test_score_service_ships_no_example_plugin():
